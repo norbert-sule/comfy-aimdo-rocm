@@ -4,9 +4,9 @@ This project is a pytorch VRAM allocator that implements on-demand offloading of
 
 ## Support:
 
-* **Nvidia GPUs only**
+* **Nvidia GPUs** — CUDA 12.8+, Windows 11+ / Linux
+* **AMD GPUs** — ROCm 5.4+, GFX9+ (Vega / RDNA1+), Linux only
 * **Pytorch 2.8+**
-* **Cuda 12.8+**
 * **Windows 11+** / **Linux** as per python ManyLinux support
 
 ---
@@ -46,8 +46,9 @@ see examples/example.py
 
 ## Backend:
 
-* VBAR allocation is done with `cuMemAddressReserve()`, faulting with `cuMemCreate()` and `cuMemMap()` and all frees done with appropriate converse APIs.
-* For consistency with VBAR memory management, main pytorch allocator plugin is also implemented with `cuMemAddressReserve` -> `cuMemCreate` -> `cuMemMap`. This also behaves a lot better on Windows systems with System Memory fallback.
+* VBAR allocation is done with `cuMemAddressReserve()` / `hipMemAddressReserve()`, faulting with `cuMemCreate()` / `hipMemCreate()` and `cuMemMap()` / `hipMemMap()`, and all frees done with appropriate converse APIs.
+* For consistency with VBAR memory management, main pytorch allocator plugin is also implemented with the same VMM APIs. This also behaves a lot better on Windows systems with System Memory fallback.
+* The correct backend (`aimdo-cuda.so` or `aimdo-hip.so`) is selected automatically at runtime based on `torch.version.hip`.
 
 ## Caveats:
 

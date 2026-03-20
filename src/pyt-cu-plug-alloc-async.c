@@ -186,7 +186,7 @@ int aimdo_cuda_free_async(CUdeviceptr devPtr, CUstream hStream,
     return status;
 }
 
-#if !defined(_WIN32) && !defined(_WIN64)
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(AIMDO_HIP)
 
 static inline void ensure_ctx(void) {
     CUcontext ctx = NULL;

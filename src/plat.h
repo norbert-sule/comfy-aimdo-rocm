@@ -1,5 +1,81 @@
 #pragma once
 
+#ifdef AIMDO_HIP
+#ifndef __HIP_PLATFORM_AMD__
+#define __HIP_PLATFORM_AMD__
+#endif
+#include <hip/hip_runtime.h>
+
+/* --- CUDA -> HIP type mappings --- */
+#define CUdeviceptr                       hipDeviceptr_t
+#define CUdevice                          hipDevice_t
+#define CUcontext                         hipCtx_t
+#define CUresult                          hipError_t
+#define CUstream                          hipStream_t
+#define CUmemGenericAllocationHandle      hipMemGenericAllocationHandle_t
+#define CUmemAllocationProp               hipMemAllocationProp
+#define CUmemAccessDesc                   hipMemAccessDesc
+
+typedef hipError_t  cudaError_t;
+typedef hipStream_t cudaStream_t;
+
+/* --- CUDA -> HIP constant mappings --- */
+#define CUDA_SUCCESS                       hipSuccess
+#define CUDA_ERROR_OUT_OF_MEMORY           hipErrorOutOfMemory
+#define CU_MEM_ALLOCATION_TYPE_PINNED      hipMemAllocationTypePinned
+#define CU_MEM_LOCATION_TYPE_DEVICE        hipMemLocationTypeDevice
+#define CU_MEM_ACCESS_FLAGS_PROT_READWRITE hipMemAccessFlagsProtReadWrite
+
+/* --- CUDA -> HIP function mappings (VMM) --- */
+#define cuMemAddressReserve   hipMemAddressReserve
+#define cuMemAddressFree      hipMemAddressFree
+#define cuMemCreate           hipMemCreate
+#define cuMemRelease          hipMemRelease
+#define cuMemMap              hipMemMap
+#define cuMemUnmap            hipMemUnmap
+#define cuMemSetAccess        hipMemSetAccess
+#define cuMemGetInfo          hipMemGetInfo
+
+/* --- CUDA -> HIP function mappings (device/context) --- */
+#define cuDeviceGet              hipDeviceGet
+#define cuDeviceTotalMem         hipDeviceTotalMem
+#define cuDevicePrimaryCtxRetain hipDevicePrimaryCtxRetain
+/* hipCtxSetCurrent/hipCtxGetCurrent are deprecated in HIP — wrap to suppress warnings */
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+static inline hipError_t _hip_compat_cuCtxSetCurrent(hipCtx_t ctx) {
+    return hipCtxSetCurrent(ctx);
+}
+static inline hipError_t _hip_compat_cuCtxGetCurrent(hipCtx_t *ctx) {
+    return hipCtxGetCurrent(ctx);
+}
+#pragma GCC diagnostic pop
+#define cuCtxSetCurrent          _hip_compat_cuCtxSetCurrent
+#define cuCtxGetCurrent          _hip_compat_cuCtxGetCurrent
+#define cuCtxSynchronize         hipDeviceSynchronize
+#define cuDeviceGetName          hipDeviceGetName
+
+/* --- CUDA -> HIP function mappings (memory) --- */
+#define cuMemAlloc_v2    hipMalloc
+#define cuMemFree_v2     hipFree
+#define cuMemAllocAsync  hipMallocAsync
+#define cuMemFreeAsync   hipFreeAsync
+
+/* cuMemAllocHost(void**, size_t) vs hipHostMalloc(void**, size_t, unsigned int) */
+static inline hipError_t _hip_compat_cuMemAllocHost(void **pp, size_t size) {
+    return hipHostMalloc(pp, size, 0);
+}
+#define cuMemAllocHost _hip_compat_cuMemAllocHost
+#define cuMemFreeHost  hipHostFree
+
+/* cuGetErrorString(err, &str) vs hipGetErrorString(err) -> const char* */
+static inline hipError_t _hip_compat_cuGetErrorString(hipError_t err, const char **pStr) {
+    *pStr = hipGetErrorString(err);
+    return hipSuccess;
+}
+#define cuGetErrorString _hip_compat_cuGetErrorString
+
+#else /* !AIMDO_HIP */
 #include <cuda.h>
 
 /* NOTE: cuda_runtime.h is banned here. Always use the driver APIs.
@@ -8,6 +84,7 @@
 
 typedef int cudaError_t;
 typedef struct CUstream_st *cudaStream_t;
+#endif /* AIMDO_HIP */
 
 #include <string.h>
 #include <stdio.h>

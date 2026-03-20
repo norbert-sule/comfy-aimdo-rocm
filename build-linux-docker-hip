@@ -1,0 +1,12 @@
+#!/bin/bash
+
+SRCS="src/debug.c src/control.c src/hostbuf.c src/vrambuf.c src/model-vbar.c \
+      src/pyt-cu-plug-alloc.c src/pyt-cu-plug-alloc-async.c \
+      src-hip/pyt-hip-plug-alloc.c src-posix/model-mmap.c"
+
+docker build -t manylinux-rocm -f docker/rocm-on-manylinux.Dockerfile .
+docker run --rm -v $(pwd):/project -w /project manylinux-rocm \
+    gcc -shared -o comfy_aimdo/aimdo-hip.so -fPIC -Werror -DAIMDO_HIP \
+    -Isrc -I/opt/rocm/include \
+    -Wl,--unresolved-symbols=ignore-all \
+    ${SRCS} -ldl -lpthread
