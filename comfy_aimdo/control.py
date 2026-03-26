@@ -1,20 +1,40 @@
 import os
 import ctypes
 import platform
+import importlib.util
 from pathlib import Path
 import logging
 
 lib = None
 _backend = None
 
+def _find_torch_dir():
+    """Locate torch's install directory without importing it."""
+    try:
+        spec = importlib.util.find_spec("torch")
+        if spec and spec.submodule_search_locations:
+            for folder in spec.submodule_search_locations:
+                if Path(folder).is_dir():
+                    return Path(folder)
+    except Exception:
+        pass
+    return None
+
 def _detect_backend():
     """Detect GPU vendor and return the appropriate .so name."""
-    try:
-        import torch
-        if hasattr(torch.version, 'hip') and torch.version.hip is not None:
-            return "aimdo-hip.so"
-    except ImportError:
-        pass
+    torch_dir = _find_torch_dir()
+    if torch_dir:
+        ver_file = torch_dir / "version.py"
+        if ver_file.is_file():
+            try:
+                spec = importlib.util.spec_from_file_location("_torch_ver", ver_file)
+                mod = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(mod)
+                version = getattr(mod, "__version__", "")
+                if "+rocm" in version:
+                    return "aimdo-hip.so"
+            except Exception:
+                pass
     return "aimdo-cuda.so"
 
 def is_amd():
@@ -34,14 +54,12 @@ def _preload_hip_runtime():
         pass
 
     # Find libamdhip64.so from torch's bundled libs
-    try:
-        import torch
-        torch_lib = Path(torch.__file__).parent / "lib" / "libamdhip64.so"
+    torch_dir = _find_torch_dir()
+    if torch_dir:
+        torch_lib = torch_dir / "lib" / "libamdhip64.so"
         if torch_lib.exists():
             ctypes.CDLL(str(torch_lib), mode=RTLD_GLOBAL)
             return
-    except Exception:
-        pass
 
     # Last resort: try system library
     try:
