@@ -67,7 +67,7 @@ def _preload_hip_runtime():
     except OSError:
         pass
 
-def init():
+def init(backend=None):
     global lib, _backend
 
     if lib is not None:
@@ -79,7 +79,7 @@ def init():
         if system == "Windows":
             so_name = "aimdo.dll"
         elif system == "Linux":
-            so_name = _detect_backend()
+            so_name = {"cuda": "aimdo-cuda.so", "hip": "aimdo-hip.so"}[backend] if backend else _detect_backend()
         else:
             logging.info(f"comfy-aimdo os not supported {system}")
             logging.info(f"NOTE: comfy-aimdo is currently only supported for Windows and Linux")
