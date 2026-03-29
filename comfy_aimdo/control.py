@@ -20,8 +20,8 @@ def _find_torch_dir():
         pass
     return None
 
-def _detect_backend():
-    """Detect GPU vendor and return the appropriate .so name."""
+def _is_rocm():
+    """Detect whether torch was built with ROCm, without importing torch."""
     torch_dir = _find_torch_dir()
     if torch_dir:
         ver_file = torch_dir / "version.py"
@@ -31,15 +31,20 @@ def _detect_backend():
                 mod = importlib.util.module_from_spec(spec)
                 spec.loader.exec_module(mod)
                 version = getattr(mod, "__version__", "")
-                if "+rocm" in version:
-                    return "aimdo-hip.so"
+                return "+rocm" in version
             except Exception:
                 pass
-    return "aimdo-cuda.so"
+    return False
+
+def _detect_backend():
+    """Detect GPU vendor and return the appropriate library name."""
+    if _is_rocm():
+        return "aimdo-hip.dll" if platform.system() == "Windows" else "aimdo-hip.so"
+    return "aimdo-cuda.dll" if platform.system() == "Windows" else "aimdo-cuda.so"
 
 def is_amd():
     """Return True if the HIP/ROCm backend is active."""
-    return _backend == "aimdo-hip.so"
+    return _backend is not None and "hip" in _backend
 
 def _preload_hip_runtime():
     """Load libamdhip64 with RTLD_GLOBAL so HIP symbols are available to aimdo-hip.so."""
@@ -76,10 +81,12 @@ def init(backend=None):
     try:
         base_path = Path(__file__).parent.resolve()
         system = platform.system()
-        if system == "Windows":
-            so_name = "aimdo.dll"
-        elif system == "Linux":
-            so_name = {"cuda": "aimdo-cuda.so", "hip": "aimdo-hip.so"}[backend] if backend else _detect_backend()
+        backend_map = {
+            "Windows": {"cuda": "aimdo-cuda.dll", "hip": "aimdo-hip.dll"},
+            "Linux":   {"cuda": "aimdo-cuda.so", "hip": "aimdo-hip.so"},
+        }
+        if system in backend_map:
+            so_name = backend_map[system][backend] if backend else _detect_backend()
         else:
             logging.info(f"comfy-aimdo os not supported {system}")
             logging.info(f"NOTE: comfy-aimdo is currently only supported for Windows and Linux")

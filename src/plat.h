@@ -41,15 +41,19 @@ typedef hipStream_t cudaStream_t;
 #define cuDeviceTotalMem         hipDeviceTotalMem
 #define cuDevicePrimaryCtxRetain hipDevicePrimaryCtxRetain
 /* hipCtxSetCurrent/hipCtxGetCurrent are deprecated in HIP — wrap to suppress warnings */
+#if defined(__GNUC__) || defined(__clang__)
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+#endif
 static inline hipError_t _hip_compat_cuCtxSetCurrent(hipCtx_t ctx) {
     return hipCtxSetCurrent(ctx);
 }
 static inline hipError_t _hip_compat_cuCtxGetCurrent(hipCtx_t *ctx) {
     return hipCtxGetCurrent(ctx);
 }
+#if defined(__GNUC__) || defined(__clang__)
 #pragma GCC diagnostic pop
+#endif
 #define cuCtxSetCurrent          _hip_compat_cuCtxSetCurrent
 #define cuCtxGetCurrent          _hip_compat_cuCtxGetCurrent
 #define cuCtxSynchronize         hipDeviceSynchronize

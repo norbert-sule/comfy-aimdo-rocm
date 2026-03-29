@@ -4,7 +4,30 @@
 #include <windows.h>
 #include <dxgi1_4.h>
 
+#ifndef AIMDO_HIP
 #include <cuda.h>
+#endif
+
+#ifdef AIMDO_HIP
+/* HIP shim: extract LUID via hipGetDeviceProperties since cuDeviceGetLuid
+ * doesn't exist in the HIP API */
+static CUresult cuDeviceGetLuid(char *cuda_luid, unsigned int *deviceNodeMask, CUdevice dev) {
+    hipDeviceProp_t props;
+    if (hipGetDeviceProperties(&props, dev) != hipSuccess) {
+        return 1;
+    }
+    memcpy(cuda_luid, props.luid, sizeof(LUID));
+    *deviceNodeMask = props.luidDeviceNodeMask;
+    /* AMD drivers may not populate the LUID — verify it's non-zero */
+    {
+        LUID zero = {0};
+        if (memcmp(cuda_luid, &zero, sizeof(LUID)) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+#endif
 
 static struct {
     IDXGIFactory4 *factory;

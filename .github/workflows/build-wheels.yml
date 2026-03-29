@@ -70,7 +70,7 @@ jobs:
           call "%VS_PATH%\VC\Auxiliary\Build\vcvars64.bat"
           cl.exe /LD /O2 ^
             src/*.c src-win/*.c ^
-            /Isrc /IC:/CUDA_SDK/include /IC:/Detours/include /Fe:comfy_aimdo/aimdo.dll ^
+            /Isrc /IC:/CUDA_SDK/include /IC:/Detours/include /Fe:comfy_aimdo/aimdo-cuda.dll ^
             /link /LIBPATH:C:/CUDA_SDK/lib/x64 /LIBPATH:C:/Detours/lib.X64 ^
             cuda.lib cudart.lib dxgi.lib dxguid.lib detours.lib onecore.lib
         shell: cmd
@@ -113,6 +113,39 @@ jobs:
             src/pyt-cu-plug-alloc.c src/pyt-cu-plug-alloc-async.c \
             src-hip/pyt-hip-plug-alloc.c src-posix/model-mmap.c \
             -lamdhip64 -ldl
+
+      - name: Manual HIP Extraction (Windows)
+        if: runner.os == 'Windows'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.0.0 -p "win-hip-raw.tgz" -R Comfy-Org/comfy-aimdo
+
+          mkdir C:\HIP_SDK -Force
+          tar -xf win-hip-raw.tgz -C C:\HIP_SDK
+
+          if (Test-Path "C:\HIP_SDK\include\hip\hip_runtime.h") {
+              Write-Host "HIP SDK headers extracted."
+          } else {
+              Write-Error "HIP SDK extraction failed."
+              exit 1
+          }
+        shell: pwsh
+
+      - name: Install LLVM/Clang (Windows)
+        if: runner.os == 'Windows'
+        run: choco install llvm -y --no-progress
+        shell: cmd
+
+      - name: Windows HIP build
+        if: runner.os == 'Windows'
+        run: |
+          clang-cl.exe /LD /O2 -DAIMDO_HIP ^
+            src/*.c src-win/*.c ^
+            /Isrc /IC:/HIP_SDK/include /IC:/Detours/include /Fe:comfy_aimdo/aimdo-hip.dll ^
+            /link /LIBPATH:C:/HIP_SDK/lib /LIBPATH:C:/Detours/lib.X64 ^
+            amdhip64.lib dxgi.lib dxguid.lib detours.lib onecore.lib
+        shell: cmd
 
       - name: Build wheels
         uses: pypa/cibuildwheel@v2.21.3

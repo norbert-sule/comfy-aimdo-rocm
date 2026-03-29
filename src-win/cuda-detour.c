@@ -30,12 +30,23 @@ static int aimdo_cuMemFreeAsync(CUdeviceptr dptr, CUstream hStream) {
     return aimdo_cuda_free_async(dptr, hStream, true_cuMemFreeAsync);
 }
 
+#ifdef AIMDO_HIP
+static const HookEntry hooks[] = {
+    { (void**)&true_cuMemAlloc_v2,    aimdo_cuMemAlloc_v2,    "hipMalloc"       },
+    { (void**)&true_cuMemFree_v2,     aimdo_cuMemFree_v2,     "hipFree"         },
+    { (void**)&true_cuMemAllocAsync,  aimdo_cuMemAllocAsync,  "hipMallocAsync"  },
+    { (void**)&true_cuMemFreeAsync,   aimdo_cuMemFreeAsync,   "hipFreeAsync"    },
+};
+static const char *driver_dlls[] = { "amdhip64.dll", "amdhip64_7.dll", NULL };
+#else
 static const HookEntry hooks[] = {
     { (void**)&true_cuMemAlloc_v2,    aimdo_cuMemAlloc_v2,    "cuMemAlloc_v2"    },
     { (void**)&true_cuMemFree_v2,     aimdo_cuMemFree_v2,     "cuMemFree_v2"     },
     { (void**)&true_cuMemAllocAsync,  aimdo_cuMemAllocAsync,  "cuMemAllocAsync"  },
     { (void**)&true_cuMemFreeAsync,   aimdo_cuMemFreeAsync,   "cuMemFreeAsync"   },
 };
+static const char *driver_dlls[] = { "nvcuda64.dll", "nvcuda.dll", NULL };
+#endif
 
 static inline bool install_hook_entrys(HMODULE h, HookEntry *hooks, size_t num_hooks) {
     DetourTransactionBegin();
@@ -63,13 +74,14 @@ static inline bool install_hook_entrys(HMODULE h, HookEntry *hooks, size_t num_h
 }
 
 bool aimdo_setup_hooks() {
-    HMODULE h_real_cuda = GetModuleHandleA("nvcuda64.dll");
-    if (h_real_cuda == NULL) {
-        h_real_cuda = GetModuleHandleA("nvcuda.dll");
+    HMODULE h_real_cuda = NULL;
+    for (const char **dll = driver_dlls; *dll; dll++) {
+        h_real_cuda = GetModuleHandleA(*dll);
+        if (h_real_cuda) break;
     }
 
     if (h_real_cuda == NULL) {
-        log(ERROR, "%s: nvcuda driver not found in process memory", __func__);
+        log(ERROR, "%s: GPU driver DLL not found in process memory", __func__);
         return false;
     }
 

@@ -9,7 +9,8 @@ class BinaryDistribution(Distribution):
         return (os.path.exists("comfy_aimdo/aimdo-cuda.so") or
                 os.path.exists("comfy_aimdo/aimdo-hip.so") or
                 os.path.exists("comfy_aimdo/aimdo.so") or
-                os.path.exists("comfy_aimdo/aimdo.dll"))
+                os.path.exists("comfy_aimdo/aimdo-cuda.dll") or
+                os.path.exists("comfy_aimdo/aimdo-hip.dll"))
     def get_tag(self):
         t = super().get_tag()
         return ("cp39", "abi3", t[2])
