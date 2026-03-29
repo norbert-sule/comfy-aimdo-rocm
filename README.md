@@ -2,6 +2,12 @@
 
 This project is a pytorch VRAM allocator that implements on-demand offloading of model weights when the primary pytorch VRAM allocator comes under pressure.
 
+## About this fork
+
+This fork adds experimental support for AMD cards.
+
+More information available in [README_FORK.md]().
+
 ## Support:
 
 * **Nvidia GPUs** — CUDA 12.8+, Windows 11+ / Linux
